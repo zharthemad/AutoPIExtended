@@ -92,6 +92,20 @@ function AutoPIExtended:_UnitForGuid(guid)
 	end
 end
 
+-- Every linked priest including us, in a stable order.
+function AutoPIExtended:_LinkPriests()
+	local priests = { self.link.me }
+	for _, peer in pairs(self.link.peers) do priests[#priests + 1] = peer end
+	table.sort(priests, function(a, b) return a.guid < b.guid end)
+	return priests
+end
+
+-- Returns unit, name of a linked priest's current target; nil if they have none.
+function AutoPIExtended:_LinkTarget(priest)
+	if priest.mode == "M" then return self:_UnitForGuid(priest.target) end
+	if priest.mode == "A" then return self:_UnitForGuid(self.link.assigned[priest.guid]) end
+end
+
 -- ------------------------------------------------------------
 -- Assignment
 -- ------------------------------------------------------------
@@ -174,16 +188,10 @@ end
 -- Announcement for the whole group: returns a key that changes when the content
 -- does, and the chat lines.
 function AutoPIExtended:_LinkAnnounceInfo()
-	local priests = { self.link.me }
-	for _, peer in pairs(self.link.peers) do priests[#priests + 1] = peer end
-	table.sort(priests, function(a, b) return a.guid < b.guid end)
-
 	local parts = {}
-	for _, priest in ipairs(priests) do
-		local guid = priest.mode == "M" and priest.target
-			or priest.mode == "A" and self.link.assigned[priest.guid]
+	for _, priest in ipairs(self:_LinkPriests()) do
 		local _, priestName = self:_UnitForGuid(priest.guid)
-		local _, targetName = self:_UnitForGuid(guid)
+		local _, targetName = self:_LinkTarget(priest)
 		if priestName and targetName then
 			parts[#parts + 1] = priestName .. " → " .. targetName .. (priest.mode == "M" and " (manual)" or "")
 		end
@@ -358,12 +366,27 @@ function AutoPIExtended:_LinkDebugLines(add)
 	add(("Psychic Link: %s%s"):format(self:_LinkStatus() or "no other priests linked",
 		C_ChatInfo.InChatMessagingLockdown() and "  (messages blocked right now)" or ""))
 	if not self:_IsLinked() then return end
-	local function row(priest)
+	for _, priest in ipairs(self:_LinkPriests()) do
 		local _, name = self:_UnitForGuid(priest.guid)
-		local guid = priest.mode == "M" and priest.target or self.link.assigned[priest.guid] or ""
-		local _, target = self:_UnitForGuid(guid)
+		local _, target = self:_LinkTarget(priest)
 		add(("  %s  v%s  roll=%d  mode=%s  target=%s"):format(name or "?", priest.version, priest.roll, priest.mode, target or "none"))
 	end
-	row(self.link.me)
-	for _, peer in pairs(self.link.peers) do row(peer) end
+end
+
+-- HUD tooltip: every linked priest and their target.
+function AutoPIExtended:_LinkTooltip(owner)
+	if not self:_IsLinked() then return end
+	GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
+	GameTooltip:SetText("Psychic Link")
+	local boss = self:_LinkCoordinator()
+	for _, priest in ipairs(self:_LinkPriests()) do
+		local _, name = self:_UnitForGuid(priest.guid)
+		local unit, target = self:_LinkTarget(priest)
+		local right = unit and self:_ClassColored(unit, target)
+			or priest.mode == "N" and "|cff888888no Power Infusion|r"
+			or "|cff888888no target|r"
+		GameTooltip:AddDoubleLine((name or "?") .. (priest == boss and " (leads)" or ""),
+			right .. (priest.mode == "M" and " (manual)" or ""), 1, 1, 1, 1, 1, 1)
+	end
+	GameTooltip:Show()
 end

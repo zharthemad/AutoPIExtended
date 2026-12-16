@@ -1128,6 +1128,10 @@ function AutoPIExtended:_EnsureTargetFrame()
 		AutoPIExtended.db.target_frame_pos = { point = point, relPoint = relPoint, x = x, y = y }
 	end)
 
+	-- Hovering the box (outside its buttons) lists every linked priest's target
+	f:SetScript("OnEnter", function(frame) AutoPIExtended:_LinkTooltip(frame) end)
+	f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 	-- Icon is a secure button so clicking it targets the PI target (works in combat)
 	local iconBtn = CreateFrame("Button", nil, f, "SecureActionButtonTemplate")
 	iconBtn:SetSize(36, 36)
@@ -1214,6 +1218,13 @@ function AutoPIExtended:_EnsureTargetFrame()
 	return f
 end
 
+-- Wrap a name in its unit's class color; unchanged if the class isn't known.
+function AutoPIExtended:_ClassColored(unit, name) -- luacheck: ignore 212 (self unused; WoW method convention)
+	local _, classFile = UnitClass(unit)
+	local color = classFile and C_ClassColor.GetClassColor(classFile)
+	return color and color:WrapTextInColorCode(name) or name
+end
+
 function AutoPIExtended:_UpdateTargetFrame()
 	if not self.db then return end
 	if not self.db.show_target_frame then
@@ -1228,9 +1239,7 @@ function AutoPIExtended:_UpdateTargetFrame()
 	if target and target ~= "" then
 		-- Class-color the name once the client knows the unit's class; until then
 		-- (or if the name doesn't resolve as a unit) keep the default font color.
-		local _, classFile = UnitClass(target)
-		local color = classFile and C_ClassColor.GetClassColor(classFile)
-		f.name:SetText(color and color:WrapTextInColorCode(target) or target)
+		f.name:SetText(self:_ClassColored(target, target))
 	else
 		f.name:SetText("|cff888888(focus / default)|r")
 	end
