@@ -141,7 +141,8 @@ addon messages so that nobody is given the same PI target.
   around it. Two manual priests can still pick the same player.
 - **More priests than DPS?** Anyone left over falls back to focus / default.
 
-The HUD shows who coordinates, and `/apie debug` lists every linked priest.
+The HUD shows who coordinates; hover over it to see every linked priest's target.
+`/apie debug` lists the same with versions and modes.
 Blizzard blocks addon messages during boss encounters, Mythic+ runs and PvP
 matches, so everyone keeps their last target until that lifts. Priests without
 the addon, or on a version before 12.1.7.46, can't take part. Turn it off in

@@ -129,6 +129,16 @@ assert(b:_IsCoordinator() and not a:_IsCoordinator() and not c:_IsCoordinator())
 noOverlap(3)
 assert(#chat == 1 and chat[1]:find("^Beth:"), table.concat(chat, "\n"))
 
+-- Every client knows everyone's target (HUD tooltip), not just its own
+local rows = {}
+local env = getfenv(a._LinkTooltip)
+env.UnitClass = stub
+env.GameTooltip = { SetOwner = stub, SetText = stub, Show = stub,
+	AddDoubleLine = function(_, left, right) rows[#rows + 1] = left .. "=" .. right end }
+a:_LinkTooltip({})
+assert(table.concat(rows, ";") == ("Anna=%s;Beth (leads)=%s;Cora=%s"):format(a._piTarget, b._piTarget, c._piTarget),
+	table.concat(rows, ";"))
+
 -- A manual pick is kept, announced as manual, and everyone else moves around it
 chat = {}
 c.db.playerslist = "Lock"
