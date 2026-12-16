@@ -45,7 +45,8 @@ debug window (`/apie debug`) shows which one is in use. If you switch to the
 manual spec-order editor, your custom order is used instead.
 
 > These rankings are static snapshots of Bloodmallet's sims (last refreshed
-> 2026-10-07, SimC `e3fa778`). Bloodmallet re-sims each patch, so the lists drift
+> raid 2026-12-16, SimC `6fb04ed`; M+ 2026-11-25, SimC `c8b1d63`). Bloodmallet
+> re-sims each patch, so the lists drift
 > over time and want a periodic manual refresh (WoW addons can't fetch the data
 > at runtime).
 
@@ -147,7 +148,7 @@ squishes.
 
 ## Status
 
-Updated for WoW **12.1** (Midnight; Interface 120100, plus 120105 for 12.1.5). See open items in the issue tracker /
+Updated for WoW **12.1.7** (Midnight; Interface 120105 and 120107). See open items in the issue tracker /
 handoff notes.
 
 ## Releasing
