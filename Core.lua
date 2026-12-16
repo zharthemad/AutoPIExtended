@@ -17,31 +17,31 @@ AutoPIExtended:RegisterEvent("ADDON_LOADED")
 -- healers are never selected anyway (isDPS filters to role == DAMAGER).
 -- The active list is chosen by content type (see _ActiveBloodmalletList).
 --
--- SINGLE TARGET (raids): "Castingpatchwerk", sim'd 2026-10-07 (SimC e3fa778).
+-- SINGLE TARGET (raids): "Castingpatchwerk", sim'd 2026-12-16 (SimC 6fb04ed).
 AutoPIExtended.bloodmallet_spec_ids = {
-	259,  -- Assassination Rogue
 	265,  -- Affliction Warlock
+	259,  -- Assassination Rogue
+	254,  -- Marksmanship Hunter
+	263,  -- Enhancement Shaman
 	103,  -- Feral Druid
+	63,   -- Fire Mage
+	269,  -- Windwalker Monk
 	262,  -- Elemental Shaman
 	70,   -- Retribution Paladin
-	263,  -- Enhancement Shaman
-	269,  -- Windwalker Monk
-	254,  -- Marksmanship Hunter
-	63,   -- Fire Mage
+	255,  -- Survival Hunter
 	266,  -- Demonology Warlock
 	252,  -- Unholy Death Knight
-	255,  -- Survival Hunter
-	253,  -- Beast Mastery Hunter
-	66,   -- Protection Paladin
-	251,  -- Frost Death Knight
-	71,   -- Arms Warrior
 	1480, -- Devourer Demon Hunter
-	62,   -- Arcane Mage
+	71,   -- Arms Warrior
+	251,  -- Frost Death Knight
+	66,   -- Protection Paladin
 	260,  -- Outlaw Rogue
+	253,  -- Beast Mastery Hunter
+	62,   -- Arcane Mage
+	72,   -- Fury Warrior
+	64,   -- Frost Mage
 	267,  -- Destruction Warlock
 	258,  -- Shadow Priest
-	64,   -- Frost Mage
-	72,   -- Fury Warrior
 	577,  -- Havoc Demon Hunter
 	73,   -- Protection Warrior
 	261,  -- Subtlety Rogue
@@ -63,31 +63,31 @@ AutoPIExtended.bloodmallet_spec_ids = {
 }
 
 -- MULTITARGET (M+, dungeons, everything non-raid): "Castingpatchwerk5"
--- (5-target), sim'd 2026-10-07 (SimC e3fa778). Same parked tail.
+-- (5-target), sim'd 2026-11-25 (SimC c8b1d63). Same parked tail.
 AutoPIExtended.bloodmallet_spec_ids_multitarget = {
 	266,  -- Demonology Warlock
+	63,   -- Fire Mage
 	263,  -- Enhancement Shaman
 	269,  -- Windwalker Monk
 	70,   -- Retribution Paladin
-	63,   -- Fire Mage
 	262,  -- Elemental Shaman
-	260,  -- Outlaw Rogue
 	71,   -- Arms Warrior
-	259,  -- Assassination Rogue
 	251,  -- Frost Death Knight
-	72,   -- Fury Warrior
+	259,  -- Assassination Rogue
 	265,  -- Affliction Warlock
 	255,  -- Survival Hunter
-	103,  -- Feral Druid
-	258,  -- Shadow Priest
+	72,   -- Fury Warrior
 	254,  -- Marksmanship Hunter
-	62,   -- Arcane Mage
+	260,  -- Outlaw Rogue
+	103,  -- Feral Druid
 	267,  -- Destruction Warlock
+	258,  -- Shadow Priest
+	62,   -- Arcane Mage
+	1480, -- Devourer Demon Hunter
 	66,   -- Protection Paladin
 	252,  -- Unholy Death Knight
-	253,  -- Beast Mastery Hunter
 	64,   -- Frost Mage
-	1480, -- Devourer Demon Hunter
+	253,  -- Beast Mastery Hunter
 	577,  -- Havoc Demon Hunter
 	581,  -- Vengeance Demon Hunter
 	250,  -- Blood Death Knight
