@@ -125,12 +125,35 @@ debug window, for your eyes only. It re-announces when the target changes (e.g.
 roster changes) so other priests know who you're infusing, without spamming when
 nothing has changed. Use the HUD **`A`** button to re-send on demand.
 
+## Psychic Link
+
+When two or more priests in a group run this addon, they coordinate over hidden
+addon messages so that nobody is given the same PI target.
+
+- **One coordinator.** The priest with the newest addon version (and so the newest
+  Bloodmallet lists) coordinates; ties are broken by a random roll. The
+  coordinator ranks the group and gives each priest a different target.
+- **One announcement.** Only the coordinator posts to chat, listing every priest:
+  `AutoPI Extended: Anna → Bob, Cora → Dave (manual)`. Their own *Announce*
+  setting decides whether it's posted.
+- **Manual picks are kept.** If you use the preferred-player list or a manual spec
+  order, your target is reserved, labeled `(manual)`, and the others are assigned
+  around it. Two manual priests can still pick the same player.
+- **More priests than DPS?** Anyone left over falls back to focus / default.
+
+The HUD shows who coordinates, and `/apie debug` lists every linked priest.
+Blizzard blocks addon messages during boss encounters, Mythic+ runs and PvP
+matches, so everyone keeps their last target until that lifts. Priests without
+the addon, or on a version before 12.1.7.46, can't take part. Turn it off in
+settings to go back to independent targeting.
+
 ## Configuration
 
 The settings panel exposes (top to bottom):
 
 - **Trinkets / spells** folded into the macro.
 - **Show on-screen PI target box** toggle.
+- **Psychic Link** toggle (see [Psychic Link](#psychic-link)).
 - **Preferred-player list** (character names, one per line) that take priority
   when in a DPS spec (step 1 of [Selection priority](#selection-priority)).
 - **Target Scoring** — weighted-scoring toggle, plus auto/manual **baseline** and

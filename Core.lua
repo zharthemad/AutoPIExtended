@@ -178,6 +178,7 @@ local function unit_iter()
 		return function() return nil end
 	end
 end
+AutoPIExtended._unit_iter = unit_iter -- shared with PsychicLink.lua
 
 
 -- ------------------------------------------------------------
@@ -304,6 +305,7 @@ function AutoPIExtended:_ComputeCandidateScores(list, rank, N, baseline, K, c)
 						end
 						local score = specScore + ilvlScore
 						table.insert(out, {
+							guid = guid,
 							name = name,
 							specID = specID,
 							rank = thisRank,
@@ -327,6 +329,16 @@ function AutoPIExtended:_ComputeCandidateScores(list, rank, N, baseline, K, c)
 	end)
 
 	return out
+end
+
+-- Rank the inspected group DPS against a spec-priority list (best first).
+function AutoPIExtended:_ScoreList(list)
+	local rank = {}
+	for i, specID in ipairs(list) do rank[specID] = i end
+	local baseline = self:_ComputeAutoBaseline()
+	local K = self:_ComputeEffectiveK(baseline)
+	local c = math.abs(tonumber(self.db.ilvl_clamp) or 0.10)
+	return self:_ComputeCandidateScores(list, rank, #list, baseline, K, c)
 end
 
 function AutoPIExtended:_ResetCaches()
@@ -532,20 +544,23 @@ function AutoPIExtended:INSPECT_READY(event, guid) -- luacheck: ignore 212 (even
 	self:_ScheduleAnnounce()
 end
 
-function AutoPIExtended:_AnnounceWinner()
-	local target = self._piTarget
-	if not target or target == "" then return end
-	if not (IsInGroup() or IsInRaid()) then return end
-	if InCombatLockdown() then return end
+-- Chat type that reaches the current group, or nil when solo.
+function AutoPIExtended:_GroupChannel() -- luacheck: ignore 212 (self unused; WoW method convention)
+	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+	if IsInRaid() then return "RAID" end
+	if IsInGroup() then return "PARTY" end
+end
 
-	local channel
-	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
-		channel = "INSTANCE_CHAT"
-	elseif IsInRaid() then
-		channel = "RAID"
-	else
-		channel = "PARTY"
+-- What this client should announce: a key identifying the content (to detect
+-- changes) and the chat lines. Nil when there is nothing to say, or when Psychic
+-- Link has another priest coordinating.
+function AutoPIExtended:_AnnounceInfo()
+	if self:_IsLinked() then
+		if self:_IsCoordinator() then return self:_LinkAnnounceInfo() end
+		return nil
 	end
+	local target = self._piTarget
+	if not target or target == "" then return nil end
 
 	-- Keep the public announcement neutral: just the target name. We deliberately
 	-- do NOT broadcast the HIGH/MED/LOW confidence word — next to a player's name
@@ -557,14 +572,27 @@ function AutoPIExtended:_AnnounceWinner()
 	if self._piConfidence == "LOW" and self._piRunnerUp and self._piRunnerUp ~= "" then
 		suffix = (" (%s close behind)"):format(self._piRunnerUp)
 	end
-	SendChatMessage("AutoPI Extended: PI → " .. target .. suffix, channel)
+	return target, { "AutoPI Extended: PI → " .. target .. suffix }
 end
 
--- Force an announcement of the current target (manual HUD button). Syncs the
--- last-announced target so the auto logic won't immediately repeat it.
+-- Send the announcement. Returns false if chat is blocked right now; otherwise
+-- records what was announced so the auto logic won't repeat it.
+function AutoPIExtended:_AnnounceWinner()
+	if InCombatLockdown() or C_ChatInfo.InChatMessagingLockdown() then return false end
+	local key, lines = self:_AnnounceInfo()
+	local channel = self:_GroupChannel()
+	if not channel then return true end
+	self._lastAnnouncedTarget = key
+	for _, line in ipairs(lines or {}) do SendChatMessage(line, channel) end
+	return true
+end
+
+-- Force an announcement of the current target (manual HUD button).
 function AutoPIExtended:_ForceAnnounceWinner()
-	local t = self._piTarget
-	self._lastAnnouncedTarget = (t and t ~= "") and t or nil
+	if self:_IsLinked() and not self:_IsCoordinator() then
+		print("AutoPIExtended: " .. self:_LinkStatus() .. " and announces for the group.")
+		return
+	end
 	self:_AnnounceWinner()
 end
 
@@ -588,14 +616,9 @@ end
 -- decides whether there's a new target worth announcing.
 function AutoPIExtended:_MaybeAnnounceWinner()
 	if not self.db.announce_enabled then return end
-	local target = self._piTarget
-	local current = (target and target ~= "") and target or nil
-	if current == self._lastAnnouncedTarget then return end
-
-	self._lastAnnouncedTarget = current
-	if current then
-		self:_AnnounceWinner()
-	end
+	if (self:_AnnounceInfo()) == self._lastAnnouncedTarget then return end
+	-- Blocked by combat: try again when it ends (PLAYER_REGEN_ENABLED)
+	self._announceBlocked = not self:_AnnounceWinner()
 end
 
 function AutoPIExtended:_StartScanner()
@@ -654,6 +677,7 @@ function AutoPIExtended:ADDON_LOADED(event, addOnName)
 	self.db.db_version = 2
 
 	self:_ResetCaches()
+	self:_LinkInit()
 
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE")
@@ -672,6 +696,7 @@ function AutoPIExtended:GROUP_ROSTER_UPDATE()
 	-- Rebuild roster + kick a scan soon. After it settles, recompute the winner
 	-- and re-announce if it changed (covers leavers that need no new inspect).
 	self:_RebuildRoster()
+	self:_LinkRoster()
 	C_Timer.After(0.5, function()
 		self:_ScanGroupForSpecs()
 		self:rewriteMacro()
@@ -687,6 +712,8 @@ function AutoPIExtended:PLAYER_ENTERING_WORLD()
 	-- Clear the last-announced target so a fresh instance re-announces.
 	self._lastAnnouncedTarget = nil
 	C_Timer.After(1.0, function()
+		self:_LinkRoster()
+		self:_LinkSync()
 		self:rewriteMacro()
 		self:_ScanGroupForSpecs()
 	end)
@@ -695,6 +722,10 @@ end
 function AutoPIExtended:PLAYER_REGEN_ENABLED()
 	-- Leaving combat: refresh macro + continue inspections
 	self:rewriteMacro()
+	if self._announceBlocked then
+		self._announceBlocked = nil
+		self:_ScheduleAnnounce()
+	end
 	C_Timer.After(0.5, function() self:_ProcessInspectQueue() end)
 end
 
@@ -740,20 +771,8 @@ function AutoPIExtended:rewriteMacro()
 		-- Sets self._piDelta / self._piConfidence as a side effect.
 		local function selectFromList(list)
 			if not list then return nil end
-			-- Build rank map (specID -> rank)
-			local rank = {}
-			for i, specID in ipairs(list) do rank[specID] = i end
-			local N = #list
-
-			local baseline = self:_ComputeAutoBaseline()
-			local K_manual = tonumber(self.db.ilvl_k) or 100
-			if K_manual == 0 then K_manual = 100 end
-			local K = (self._ComputeEffectiveK and select(1, self:_ComputeEffectiveK(baseline))) or K_manual
-			local c = tonumber(self.db.ilvl_clamp) or 0.10
-			if c < 0 then c = -c end
-
-			local scores = self:_ComputeCandidateScores(list, rank, N, baseline, K, c)
-			if scores and scores[1] then
+			local scores = self:_ScoreList(list)
+			if scores[1] then
 				local delta = scores[2] and ((scores[1].total or 0) - (scores[2].total or 0)) or (scores[1].total or 0)
 				self._piDelta = delta
 				self._piConfidence = self:_ConfidenceFor(delta)
@@ -790,6 +809,10 @@ function AutoPIExtended:rewriteMacro()
 			end
 		end
 	end
+
+	-- Psychic Link: swap in the coordinator's assignment when grouped with other
+	-- priests running the addon
+	targetname = self:_LinkApply(targetname)
 
 	-- Refresh the on-screen target box (runs every out-of-combat update)
 	self._piTarget = targetname
@@ -838,6 +861,8 @@ end
 function AutoPIExtended:_BuildDebugLines()
 	local lines = {}
 	local function add(s) lines[#lines + 1] = s end
+
+	self:_LinkDebugLines(add)
 
 	local list, listLabel
 	if self.db.use_bloodmallet_spec_ids then
@@ -1218,6 +1243,8 @@ function AutoPIExtended:_UpdateTargetFrame()
 	local conf = self._piConfidence
 	if conf == "preferred" then
 		f.conf:SetText("|cff66ccffpreferred player|r")
+	elseif conf == "link" then
+		f.conf:SetText("|cffcc99ffPsychic Link" .. (target and "" or ": no target left") .. "|r")
 	elseif conf then
 		local color = (conf == "HIGH" and "ff44ff44") or (conf == "MED" and "ffffcc33") or "ffff6644"
 		local delta = self._piDelta and ("  (Δ%.3f)"):format(self._piDelta) or ""
@@ -1240,7 +1267,8 @@ function AutoPIExtended:_UpdateTargetFrame()
 			end
 		end
 		if total > 0 then
-			f.scan:SetText("|cff888888scan " .. scanned .. "/" .. total .. "|r")
+			local link = self:_LinkStatus()
+			f.scan:SetText("|cff888888scan " .. scanned .. "/" .. total .. (link and ("  " .. link) or "") .. "|r")
 		else
 			f.scan:SetText("")
 		end
