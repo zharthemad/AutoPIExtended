@@ -12,6 +12,7 @@ AutoPIExtended.defaults = {
 	ilvl_clamp = 0.25,
 	show_target_frame = true,
 	announce_enabled = true,
+	psychic_link = true,
 }
 
 local function RegisterCanvas(frame)
@@ -165,9 +166,12 @@ function AutoPIExtended:InitializeOptions()
 	local announceCB = self:CreateCheckbox("announce_enabled", "Announce PI target in group/raid chat", mainContent)
 	announceCB:SetPoint("TOPLEFT", hudCB, "BOTTOMLEFT", 0, -6)
 
+	local linkCB = self:CreateCheckbox("psychic_link", "Psychic Link: coordinate targets with other priests running this addon", mainContent, function(enabled) AutoPIExtended:_LinkToggled(enabled) end)
+	linkCB:SetPoint("TOPLEFT", announceCB, "BOTTOMLEFT", 0, -6)
+
 	-- ===== Preferred Players =====
 	local playersTitle = mainContent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	playersTitle:SetPoint("TOPLEFT", announceCB, "BOTTOMLEFT", -10, -20)
+	playersTitle:SetPoint("TOPLEFT", linkCB, "BOTTOMLEFT", -10, -20)
 	playersTitle:SetText("Preferred Players (character name only, one per line)")
 
 	self.panel_main.playerslist = self:CreateMultiLineTextBoxWithBackground("playerslist", mainContent)
